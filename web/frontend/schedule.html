@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>日程与会议纪要管理</title>
+<style>
+  body { font-family: "Microsoft YaHei", sans-serif; background: #f4f6fa; margin: 0; padding: 24px; color: #2d3436; }
+  h1 { font-size: 22px; }
+  h2 { font-size: 16px; margin: 24px 0 12px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+  form { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  input { padding: 8px 10px; border: 1px solid #dfe6e9; border-radius: 8px; font-size: 14px; }
+  input[type=text] { flex: 1; min-width: 220px; }
+  button { padding: 8px 18px; border: 0; border-radius: 8px; background: #0984e3; color: #fff; cursor: pointer; }
+  button.del { background: #d63031; padding: 4px 12px; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 8px 6px; border-bottom: 1px solid #f1f2f6; text-align: left; font-size: 14px; }
+  .todo { margin: 2px 0; }
+  .kw { display: inline-block; background: #dfe9ff; border-radius: 6px; padding: 2px 8px; margin-right: 6px; font-size: 12px; }
+  .muted { color: #b2bec3; }
+</style>
+</head>
+<body>
+<h1>日程与会议纪要管理</h1>
+
+<div class="card">
+  <h2 style="margin-top:0">添加日程（下发到终端并到点弹窗提醒）</h2>
+  <form id="schedForm">
+    <input type="date" id="schedDate" required>
+    <input type="time" id="schedTime" required>
+    <input type="text" id="schedText" placeholder="日程内容（40字以内）" maxlength="40" required>
+    <button type="submit">添加并下发</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">当前日程</h2>
+  <table><tbody id="schedList"><tr><td class="muted">加载中...</td></tr></tbody></table>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">会议纪要记录</h2>
+  <div id="meetingList" class="muted">加载中...</div>
+</div>
+
+<script>
+async function loadSchedules() {
+  const list = await (await fetch('./api/schedule')).json();
+  const tbody = document.getElementById('schedList');
+  tbody.innerHTML = list.length ? '' : '<tr><td class="muted">暂无日程</td></tr>';
+  list.forEach(s => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${s.date} ${s.time}</td><td>${s.text}</td><td></td>`;
+    const btn = document.createElement('button');
+    btn.className = 'del'; btn.textContent = '删除';
+    btn.onclick = async () => { await fetch(`./api/schedule/${s.id}`, { method: 'DELETE' }); loadSchedules(); };
+    tr.lastChild.appendChild(btn);
+    tbody.appendChild(tr);
+  });
+}
+
+async function loadMeetings() {
+  const list = await (await fetch('./api/meetings')).json();
+  const box = document.getElementById('meetingList');
+  box.innerHTML = list.length ? '' : '暂无纪要';
+  box.className = list.length ? '' : 'muted';
+  list.forEach(m => {
+    const div = document.createElement('div');
+    div.style.cssText = 'border-bottom:1px solid #f1f2f6;padding:10px 0';
+    div.innerHTML =
+      `<div class="muted">${m.time}</div>` +
+      `<div style="margin:6px 0">${m.summary}</div>` +
+      `<div>${(m.keywords || []).map(k => `<span class="kw">${k}</span>`).join('')}</div>` +
+      `${(m.todos || []).map((t, i) => `<div class="todo">☐ ${i + 1}. ${t}</div>`).join('')}`;
+    box.appendChild(div);
+  });
+}
+
+document.getElementById('schedForm').onsubmit = async (e) => {
+  e.preventDefault();
+  await fetch('./api/schedule', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      date: document.getElementById('schedDate').value,
+      time: document.getElementById('schedTime').value,
+      text: document.getElementById('schedText').value,
+    }),
+  });
+  document.getElementById('schedText').value = '';
+  loadSchedules();
+};
+
+loadSchedules();
+loadMeetings();
+setInterval(loadMeetings, 10000);
+</script>
+</body>
+</html>

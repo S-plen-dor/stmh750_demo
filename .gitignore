@@ -1,0 +1,53 @@
+# ===== 密钥：绝不入库 =====
+web/backend/start.sh
+web/backend/start.bat
+
+# ===== 依赖 =====
+node_modules/
+
+# ===== 运行时产物 =====
+web/backend/recordings/
+web/backend/*.db
+
+# ===== MDK-ARM 编译产物 =====
+MDK-ARM/led_demo/
+MDK-ARM/DebugConfig/
+MDK-ARM/RTE/
+MDK-ARM/*.uvguix.*
+MDK-ARM/*.scvd
+MDK-ARM/JLink*
+MDK-ARM/*.ini
+*.uvoptx
+*.uvguix.*
+
+# ===== Keil 编译中间文件 =====
+*.o
+*.d
+*.crf
+*.lnp
+*.axf
+*.hex
+*.bin
+*.htm
+*.dep
+*.iex
+*.lst
+*.map
+*.obj
+*.tmp
+*.out
+*.build_log.htm
+*.err
+*.Fedora
+JLinkLog.txt
+JLinkSettings.ini
+
+# ===== CubeMX 临时文件 =====
+.mxproject
+
+# ===== 通用 =====
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db

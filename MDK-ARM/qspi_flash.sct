@@ -1,0 +1,140 @@
+#! armcc -E
+; STM32H750 + W25Q64 QSPI XIP Scatter File
+; 内部Flash 128KB @ 0x08000000 放启动和关键驱动
+; 外部QSPI Flash 8MB @ 0x90000000 放LVGL等大体积代码
+
+#define m_stmflash_start    0x08000000
+#define m_stmflash_size     0x00020000      ; 128KB
+
+#define m_qspiflash_start   0x90000000
+#define m_qspiflash_size    0x00800000      ; 8MB (W25Q64)
+
+#define m_dtcm_start        0x20000000
+#define m_dtcm_size         0x00020000      ; 128KB DTCM
+
+#define m_axisram_start     0x24000000
+#define m_axisram_size      0x00030000      ; 192KB AXI SRAM (general)
+
+#define m_lvgl_buf_start    0x24030000
+#define m_lvgl_buf_size     0x00040000      ; 256KB LVGL DMA2D buffer
+
+
+; ============ 内部Flash加载域 ============
+LR_m_stmflash m_stmflash_start m_stmflash_size
+{
+    ER_m_stmflash m_stmflash_start m_stmflash_size
+    {
+        ; --- 启动必须最先 ---
+        *.o (RESET, +First)
+        * (InRoot$$Sections)
+        * (Veneer$$Code)
+
+        ; --- C运行时库 (必须在内部Flash) ---
+        libinit.o (+RO)
+        libinit2.o (+RO)
+        libshutdown.o (+RO)
+        libshutdown2.o (+RO)
+        __rtentry.o (+RO)
+        __rtentry2.o (+RO)
+        __rtentry4.o (+RO)
+        rtexit.o (+RO)
+        rtexit2.o (+RO)
+        use_no_semi.o (+RO)
+        use_no_semi_2.o (+RO)
+        heapauxi.o (+RO)
+        sys_stackheap_outer.o (+RO)
+        exit.o (+RO)
+        libspace.o (+RO)
+        fpinit.o (+RO)
+        lludivv7m.o (+RO)
+        indicate_semi.o (+RO)
+        usenofp.o (+RO)
+        rt_locale_intlibspace.o (+RO)
+        lc_numeric_c.o (+RO)
+        lc_ctype_c.o (+RO)
+
+        ; --- 启动/系统初始化 ---
+        startup_stm32h750xx.o (+RO)
+        system_stm32h7xx.o (+RO)
+        main.o (+RO)
+
+        ; --- QSPI驱动 (QSPI不能同时读写,必须在内部Flash) ---
+        qspi.o (+RO)
+        norflash.o (+RO)
+        norflash_ex.o (+RO)
+        quadspi.o (+RO)
+
+        ; --- 关键HAL驱动 ---
+        stm32h7xx_hal.o (+RO)
+        stm32h7xx_hal_cortex.o (+RO)
+        stm32h7xx_hal_rcc.o (+RO)
+        stm32h7xx_hal_rcc_ex.o (+RO)
+        stm32h7xx_hal_gpio.o (+RO)
+        stm32h7xx_hal_dma.o (+RO)
+        stm32h7xx_hal_dma_ex.o (+RO)
+        stm32h7xx_hal_qspi.o (+RO)
+        stm32h7xx_hal_pwr.o (+RO)
+        stm32h7xx_hal_pwr_ex.o (+RO)
+        stm32h7xx_hal_flash.o (+RO)
+        stm32h7xx_hal_flash_ex.o (+RO)
+        stm32h7xx_hal_msp.o (+RO)
+        stm32h7xx_it.o (+RO)
+
+        ; --- FMC/LCD (启动时需要) ---
+        fmc.o (+RO)
+        stm32h7xx_hal_sram.o (+RO)
+        stm32h7xx_ll_fmc.o (+RO)
+
+        ; --- 其他系统初始化 ---
+        gpio.o (+RO)
+        dma.o (+RO)
+        usart.o (+RO)
+        stm32h7xx_hal_uart.o (+RO)
+        stm32h7xx_hal_uart_ex.o (+RO)
+        stm32h7xx_hal_tim.o (+RO)
+        stm32h7xx_hal_timebase_tim.o (+RO)
+        stm32h7xx_hal_mdma.o (+RO)
+        stm32h7xx_hal_exti.o (+RO)
+        stm32h7xx_hal_hsem.o (+RO)
+        stm32h7xx_hal_i2c.o (+RO)
+
+        ; --- FreeRTOS内核 (启动调度器前需要) ---
+        freertos.o (+RO)
+        tasks.o (+RO)
+        queue.o (+RO)
+        list.o (+RO)
+        timers.o (+RO)
+        event_groups.o (+RO)
+        stream_buffer.o (+RO)
+        croutine.o (+RO)
+        heap_4.o (+RO)
+        port.o (+RO)
+        cmsis_os2.o (+RO)
+    }
+
+    ; --- RAM数据区 ---
+    RW_m_dtcm m_dtcm_start m_dtcm_size
+    {
+        .ANY (+RW +ZI)
+    }
+
+    RW_m_axisram m_axisram_start m_axisram_size
+    {
+        .ANY (+RW +ZI)
+    }
+
+    ; --- LVGL DMA2D专用缓冲区 (必须在AXI SRAM, DMA2D可访问) ---
+    RW_m_lvgl_buf m_lvgl_buf_start m_lvgl_buf_size
+    {
+        *(LVGL_DMA_BUF)
+    }
+}
+
+; ============ 外部QSPI Flash加载域 ============
+LR_m_qspiflash m_qspiflash_start m_qspiflash_size
+{
+    ER_m_qspiflash m_qspiflash_start m_qspiflash_size
+    {
+        .ANY (+RO)      ; 所有剩余只读代码/常量 (LVGL, LCD驱动等) 自动放这里
+    }
+}

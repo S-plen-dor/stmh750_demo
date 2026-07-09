@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能终端控制台</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.28.1/cytoscape.min.js"></script>
+</head>
+<body>
+    <div class="app-background"></div>
+
+    <!-- Sidebar / Navigation -->
+    <nav class="sidebar">
+        <div class="logo">
+            <div class="logo-icon"></div>
+            <span>控制台</span>
+        </div>
+        <div class="nav-items">
+            <div class="nav-item active" onclick="switchMainTab('tab-dashboard', this)">室内环境</div>
+            <div class="nav-item" onclick="switchMainTab('tab-minutes', this)">会议纪要</div>
+            <div class="nav-item" onclick="switchMainTab('tab-schedule', this)">日程</div>
+            <div class="nav-item" onclick="switchMainTab('tab-weather', this)">天气监控</div>
+            <div class="nav-item" onclick="switchMainTab('tab-graph', this)">知识图谱</div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+        <!-- Tab 1: Dashboard -->
+        <div id="tab-dashboard" class="main-tab active">
+            <header class="top-bar">
+                <h2>室内环境</h2>
+                <div class="status-indicator">
+                    <span id="status-dot" class="dot"></span>
+                    <span id="status">未连接</span>
+                </div>
+            </header>
+
+            <!-- Connectivity Card (Top) -->
+            <section class="card connection-card">
+                <div class="card-header">
+                    <h3>连接设置</h3>
+                </div>
+                <div class="input-group">
+                    <input type="text" id="serverAddress" value="" placeholder="Auto detect from current site">
+                    <button id="connectBtn" class="btn-primary">连接</button>
+                </div>
+            </section>
+
+            <div class="dashboard-grid">
+                <!-- Left Column: Sensor Cards -->
+                <div class="column-left">
+                    <div id="card-temp" class="sensor-card glass-panel" onclick="switchView('view-temp')">
+                        <div class="icon">🌡️</div>
+                        <div class="data">
+                            <span class="value">24.5°C</span>
+                            <span class="label">温度</span>
+                        </div>
+                    </div>
+                    <div id="card-hum" class="sensor-card glass-panel" onclick="switchView('view-hum')">
+                        <div class="icon">💧</div>
+                        <div class="data">
+                            <span class="value">45%</span>
+                            <span class="label">湿度</span>
+                        </div>
+                    </div>
+                    <!-- Device status card (replaces PM2.5) -->
+                    <div id="card-device" class="sensor-card glass-panel" style="cursor:default;">
+                        <div class="icon">📟</div>
+                        <div class="data">
+                            <span class="value" id="device-status-text">--</span>
+                            <span class="label">设备状态</span>
+                        </div>
+                    </div>
+                    <div id="card-log" class="sensor-card glass-panel" style="height: auto; align-items: center; cursor: pointer; padding: 15px;" onclick="switchView('view-log')">
+                        <div class="label" style="margin:0; font-weight:600; font-size:16px;">💻 终端日志</div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Terminal & Charts -->
+                <div class="column-right glass-panel">
+
+                    <!-- View 1: Terminal Log (Default) -->
+                    <div id="view-log" class="content-view active chat-container">
+                        <div class="chat-header">
+                            <h3>终端日志</h3>
+                            <button class="btn-sm" onclick="syncDeviceData()" style="margin-left:auto;">🔄 同步天气</button>
+                        </div>
+                        <div id="messages" class="message-area">
+                        </div>
+                        <div class="chat-input-area">
+                            <input type="text" id="msgInput" placeholder="发送指令...">
+                            <button id="sendBtn" class="btn-icon">➤</button>
+                        </div>
+                    </div>
+
+                    <!-- View 2: Temperature Chart -->
+                    <div id="view-temp" class="content-view chart-container-view">
+                        <div class="chat-header" style="display:flex; justify-content:space-between; align-items:center;">
+                            <h3>温度趋势分析</h3>
+                            <div class="chart-controls" style="display:flex; gap:8px;">
+                                <button class="btn-sm" style="background:var(--primary-blue);color:white;" onclick="changeChartMode('view-temp', 'realtime', this)">实时</button>
+                                <button class="btn-sm" style="background:transparent;border:1px solid #cbd5e1;color:#475569;" onclick="changeChartMode('view-temp', 'today', this)">今天全天</button>
+                                <button class="btn-sm" style="background:transparent;border:1px solid #cbd5e1;color:#475569;" onclick="changeChartMode('view-temp', 'yesterday', this)">昨日整体</button>
+                            </div>
+                        </div>
+                        <div class="chart-wrapper">
+                            <canvas id="tempChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- View 3: Humidity Chart -->
+                    <div id="view-hum" class="content-view chart-container-view">
+                        <div class="chat-header" style="display:flex; justify-content:space-between; align-items:center;">
+                            <h3>湿度趋势分析</h3>
+                            <div class="chart-controls" style="display:flex; gap:8px;">
+                                <button class="btn-sm" style="background:var(--primary-blue);color:white;" onclick="changeChartMode('view-hum', 'realtime', this)">实时</button>
+                                <button class="btn-sm" style="background:transparent;border:1px solid #cbd5e1;color:#475569;" onclick="changeChartMode('view-hum', 'today', this)">今天全天</button>
+                                <button class="btn-sm" style="background:transparent;border:1px solid #cbd5e1;color:#475569;" onclick="changeChartMode('view-hum', 'yesterday', this)">昨日整体</button>
+                            </div>
+                        </div>
+                        <div class="chart-wrapper">
+                            <canvas id="humChart"></canvas>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 2: Meeting Minutes -->
+        <div id="tab-minutes" class="main-tab">
+            <header class="top-bar">
+                <h2>会议纪要</h2>
+                <span id="waveform-rec-indicator" style="display:none;align-items:center;gap:6px;font-size:13px;color:#ef4444;">
+                    <span class="recording-dot"></span> 录音中
+                </span>
+            </header>
+
+            <div class="schedule-container">
+                <!-- Audio Waveform -->
+                <div class="glass-panel schedule-card" id="waveform-card">
+                    <div class="group-header">🎙️ 实时音频波形</div>
+                    <canvas id="waveformCanvas" style="width:100%;height:180px;border-radius:12px;background:rgba(15,23,42,0.9);"></canvas>
+                </div>
+
+                <!-- Meeting Minutes List -->
+                <div class="glass-panel schedule-card" style="flex:1;">
+                    <div class="group-header">📝 会议纪要记录</div>
+                    <div id="meetingList" class="muted-text" style="min-height:200px;">加载中...</div>
+                    <div id="meetingPager" class="pager-bar" style="display:none;">
+                        <button class="pager-btn" id="pagerPrev" onclick="changePage(-1)">◀ 上页</button>
+                        <span id="pagerInfo" class="pager-info"></span>
+                        <button class="pager-btn" id="pagerNext" onclick="changePage(1)">下页 ▶</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 3: Schedule -->
+        <div id="tab-schedule" class="main-tab">
+            <header class="top-bar">
+                <h2>日程管理</h2>
+            </header>
+
+            <div class="schedule-container">
+                <!-- Add Schedule Form -->
+                <div class="glass-panel schedule-card">
+                    <div class="group-header">📅 添加日程（下发到终端并到点弹窗提醒）</div>
+                    <form id="schedForm" class="schedule-form">
+                        <input type="date" id="schedDate" required>
+                        <input type="time" id="schedTime" required>
+                        <input type="text" id="schedText" placeholder="日程内容（40字以内）" maxlength="40" required>
+                        <button type="submit" class="btn-primary" style="white-space:nowrap;">添加并下发</button>
+                    </form>
+                </div>
+
+                <!-- Schedule List -->
+                <div class="glass-panel schedule-card">
+                    <div class="group-header">📋 当前日程</div>
+                    <table class="schedule-table">
+                        <tbody id="schedList">
+                            <tr><td class="muted-text">加载中...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 4: Weather -->
+        <div id="tab-weather" class="main-tab">
+            <div class="weather-hero">
+                <div class="city-title" id="w-city">Hangzhou</div>
+                <div class="current-temp"><span id="w-temp">--</span>°</div>
+                <div class="weather-condition" id="w-text">--</div>
+                <div class="high-low">
+                    H:<span id="w-high">--</span>° L:<span id="w-low">--</span>°
+                </div>
+            </div>
+
+            <div class="weather-content">
+                <div class="glass-panel weather-section">
+                    <div class="section-title">📅 未来3天预报</div>
+                    <div class="forecast-list" id="forecast-container">
+                    </div>
+                </div>
+
+                <div class="weather-grid">
+                    <div class="glass-panel square-card">
+                        <div class="grid-title">💦 湿度</div>
+                        <div class="grid-value" id="w-hum">--%</div>
+                        <div class="grid-sub">平均湿度</div>
+                    </div>
+                    <div class="glass-panel square-card">
+                        <div class="grid-title">🌬️ 风向风力</div>
+                        <div class="grid-value"><span id="w-wind-dir">--</span> <span id="w-wind-sc">--</span>级</div>
+                        <div class="grid-sub" id="w-wind-spd">-- 公里/时</div>
+                    </div>
+                    <div class="glass-panel square-card">
+                        <div class="grid-title">🌧️ 降雨量</div>
+                        <div class="grid-value" id="w-precip">--</div>
+                        <div class="grid-sub">总量 (mm)</div>
+                    </div>
+                    <div class="glass-panel square-card">
+                        <div class="grid-title">👔 生活指数</div>
+                        <div class="grid-value" id="w-life">Good</div>
+                        <div class="grid-sub">穿衣指数</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 5: Knowledge Graph -->
+        <div id="tab-graph" class="main-tab">
+            <header class="top-bar" style="z-index:10;">
+                <h2>知识图谱</h2>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <input type="text" id="graphSearch" placeholder="搜索关键词…"
+                           style="width:180px;padding:6px 12px;border-radius:20px;border:1px solid rgba(255,255,255,0.15);
+                                  background:rgba(255,255,255,0.08);color:#e2e8f0;font-size:13px;outline:none;"
+                           onkeydown="if(event.key==='Enter')searchGraphNode()">
+                    <button class="btn-sm" onclick="searchGraphNode()" style="background:var(--primary-blue);color:white;">搜索</button>
+                    <button class="btn-sm" onclick="resetGraphView()">重置</button>
+                    <button class="btn-sm" id="graphDelBtn" onclick="deleteSelectedNode()" style="background:var(--error-red);color:white;display:none;">删除节点</button>
+                    <button class="btn-sm" onclick="resetAllEdges()" style="background:rgba(251,191,36,0.15);color:#fbbf24;border:1px solid rgba(251,191,36,0.3);" title="恢复所有已删除的连线">重置连线</button>
+                    <span id="graphStats" style="font-size:12px;color:var(--text-secondary);"></span>
+                </div>
+            </header>
+            <div style="display:flex;gap:0;flex:1;min-height:0;">
+                <div id="graphContainer" style="flex:1;height:calc(100vh - 140px);position:relative;border-radius:16px;overflow:hidden;background:radial-gradient(ellipse at center, #0f172a 0%, #020617 100%);">
+                    <div id="graphLegend" style="position:absolute;bottom:12px;left:16px;z-index:10;display:flex;gap:18px;font-size:11px;color:#94a3b8;pointer-events:none;">
+                        <span style="display:flex;align-items:center;gap:4px;"><span style="width:16px;height:1.5px;background:rgba(148,163,184,0.4);border-radius:1px;"></span> 关键词</span>
+                        <span style="display:flex;align-items:center;gap:4px;"><span style="width:16px;height:1.5px;border-top:2px dashed rgba(56,189,248,0.6);"></span> 语义相似</span>
+                        <span style="display:flex;align-items:center;gap:4px;"><span style="width:16px;height:2px;background:rgba(251,191,36,0.6);border-radius:1px;"></span> 需求→响应</span>
+                    </div>
+                    <div id="graphTooltip" style="display:none;position:absolute;pointer-events:none;z-index:100;
+                        background:rgba(15,23,42,0.95);border:1px solid rgba(99,102,241,0.4);border-radius:12px;
+                        padding:14px 18px;color:#e2e8f0;font-size:13px;max-width:280px;backdrop-filter:blur(12px);
+                        box-shadow:0 8px 32px rgba(0,0,0,0.5);"></div>
+                </div>
+
+                <!-- Node Details Panel (slides in from right) -->
+                <div id="graphDetailPanel" style="display:none;width:340px;min-width:340px;height:calc(100vh - 140px);
+                    background:rgba(15,23,42,0.96);border:1px solid rgba(99,102,241,0.2);border-left:1px solid rgba(99,102,241,0.3);
+                    border-radius:0 16px 16px 0;padding:24px 20px;overflow-y:auto;flex-direction:column;gap:16px;
+                    backdrop-filter:blur(16px);animation:slideInRight 0.3s ease-out;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <h3 style="color:#e2e8f0;font-size:16px;margin:0;" id="detailTitle">节点详情</h3>
+                        <button onclick="closeDetailPanel()" style="background:none;border:none;color:#94a3b8;font-size:20px;cursor:pointer;padding:4px 8px;">✕</button>
+                    </div>
+                    <div id="detailBody" style="display:flex;flex-direction:column;gap:14px;font-size:13px;color:#cbd5e1;">
+                        <!-- filled by JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Hidden audio player for meeting playback -->
+    <audio id="audioPlayer" preload="none" style="display:none;"></audio>
+
+    <script>
+        window.APP_CONFIG = {
+            basePath: '',
+            wsPath: '/ws'
+        };
+    </script>
+    <script src="js/script.js"></script>
+</body>
+</html>
